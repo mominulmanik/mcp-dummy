@@ -1,0 +1,9 @@
+[project]
+name = "inventory-mcp"
+version = "0.1.0"
+description = "ছোট দোকানের ইনভেন্টরি ম্যানেজার — MCP সার্ভার ও ক্লায়েন্ট"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp[cli]>=1.9,<2",
+    "python-dotenv>=1.0",
+]
