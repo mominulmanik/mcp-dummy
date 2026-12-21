@@ -1,13 +1,3 @@
-"""
-demo_client.py — T2 আর T3-এর scripted run। আসল shop.db না ছুঁয়ে একটা নতুন টেস্ট ডেটাবেসে চলে।
-
-  T2: client সার্ভারে কানেক্ট করে, টুলের তালিকা আনে, আর প্রতিটা টুল ঠিকভাবে কল করে
-      (সাথে ভুল ইনপুটে পরিষ্কার error আসে কি না দেখে)
-  T3: direct resource আর templated resource পড়ে, তারপর prompt-টা Claude দিয়ে end to end চালায়
-
-চালানো:  python demo_client.py               (সব ধাপ)
-         python demo_client.py --no-claude   (Claude ছাড়া: prompt শুধু আনা হয়, চালানো হয় না)
-"""
 import asyncio
 import os
 import sys
@@ -36,7 +26,6 @@ async def main(use_claude: bool):
     env = {**os.environ, "SHOP_DB": test_db}
 
     async with MCPClient(sys.executable, ["server.py"], env=env) as client:
-        # ───────── T2: list + call each tool ─────────
         print("\n== T2: Client connects and calls the tools ==")
         tools = [t.name for t in await client.list_tools()]
         print("  tools:", tools)
@@ -56,16 +45,15 @@ async def main(use_claude: bool):
 
         print("\n  bad input must give a clear error:")
         bad = [
-            ("sell_product", {"name": "আইসক্রিম", "quantity": 1}),   # পণ্য নেই
-            ("sell_product", {"name": "বিস্কুট", "quantity": 500}),  # স্টকের চেয়ে বেশি
-            ("restock_product", {"name": "চাল", "quantity": -3}),    # ঋণাত্মক সংখ্যা
-            ("add_product", {"name": "খেজুর", "buy_price": 1, "sell_price": 2}),  # আগে থেকেই আছে
+            ("sell_product", {"name": "আইসক্রিম", "quantity": 1}),
+            ("sell_product", {"name": "বিস্কুট", "quantity": 500}),
+            ("restock_product", {"name": "চাল", "quantity": -3}),
+            ("add_product", {"name": "খেজুর", "buy_price": 1, "sell_price": 2}),
         ]
         for name, args in bad:
             r = await client.call_tool(name, args)
             check(f"{name} rejects {args}", r.isError, " ".join(text_of(r).split())[:160])
 
-        # ───────── T3: resources + prompt ─────────
         print("\n== T3: Resources and prompt ==")
         products = await client.read_resource("inventory://products")
         check("direct resource inventory://products", isinstance(products, list) and len(products) > 0,

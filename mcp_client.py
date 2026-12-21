@@ -1,7 +1,3 @@
-"""
-mcp_client.py — MCP ক্লায়েন্ট। সার্ভার চালু করে তার সাথে কথা বলে।
-এটা AI নিয়ে কিছু জানে না; শুধু MCP প্রোটোকলের কাজগুলো করে।
-"""
 import json
 from contextlib import AsyncExitStack
 
@@ -31,14 +27,12 @@ class MCPClient:
     async def __aexit__(self, *exc):
         await self.cleanup()
 
-    # ---- Tools ----
     async def list_tools(self) -> list[types.Tool]:
         return (await self.session.list_tools()).tools
 
     async def call_tool(self, name: str, args: dict) -> types.CallToolResult:
         return await self.session.call_tool(name, args)
 
-    # ---- Resources ----
     async def read_resource(self, uri: str):
         result = await self.session.read_resource(AnyUrl(uri))
         content = result.contents[0]
@@ -47,7 +41,6 @@ class MCPClient:
                 return json.loads(content.text)
             return content.text
 
-    # ---- Prompts ----
     async def list_prompts(self) -> list[types.Prompt]:
         return (await self.session.list_prompts()).prompts
 

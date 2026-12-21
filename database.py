@@ -1,7 +1,3 @@
-"""
-database.py — SQLite দিয়ে দোকানের ডেটা রাখার লেয়ার।
-MCP-র সাথে এর কোনো সম্পর্ক নেই; শুধু ডেটা পড়া/লেখা।
-"""
 import os
 import random
 import sqlite3
@@ -9,7 +5,6 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-# SHOP_DB দিলে অন্য ফাইল (যেমন demo-র জন্য আলাদা টেস্ট ডেটাবেস)
 DB_PATH = Path(os.getenv("SHOP_DB") or Path(__file__).parent / "shop.db")
 
 
@@ -20,7 +15,6 @@ def get_conn() -> sqlite3.Connection:
 
 
 def init_db() -> None:
-    """টেবিল না থাকলে বানায়, আর খালি হলে কিছু স্যাম্পল পণ্য যোগ করে।"""
     with get_conn() as conn:
         conn.executescript(
             """
@@ -45,7 +39,6 @@ def init_db() -> None:
             );
             """
         )
-        # পুরনো shop.db-তে name_en কলাম না থাকলে যোগ করে
         if "name_en" not in [c["name"] for c in conn.execute("PRAGMA table_info(products)")]:
             conn.execute("ALTER TABLE products ADD COLUMN name_en TEXT")
         if conn.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
@@ -54,9 +47,6 @@ def init_db() -> None:
             conn.execute("UPDATE products SET name_en = ? WHERE name = ? AND name_en IS NULL", (en, bn))
 
 
-# ─────────────────────── ডামি ডেটা ───────────────────────
-# (নাম, ইউনিট, কেনা দাম, বিক্রি দাম, আজকের স্টক, ন্যূনতম স্টক, চাহিদা, একবারে কতটা বিক্রি হয়)
-# "আজকের স্টক" সীমার নিচে রাখা পণ্যগুলো কম-স্টক অ্যালার্টে আসবে।
 SAMPLE_PRODUCTS = [
     ("চাল (মিনিকেট)", "kg", 68, 75, 85, 20, 10, [1, 2, 5, 5, 10]),
     ("আটা", "kg", 52, 58, 40, 10, 6, [1, 2, 2, 5]),
@@ -96,7 +86,6 @@ SAMPLE_PRODUCTS = [
 ]
 
 
-# English নাম: দোকানদার English-এ লিখলেও ("5 kg rice sold") পণ্য খুঁজে পাওয়া যায়
 ENGLISH_NAMES = {
     "চাল (মিনিকেট)": "Rice (Miniket)", "আটা": "Atta flour", "ময়দা": "Maida flour",
     "মসুর ডাল": "Red lentils (masoor dal)", "মুগ ডাল": "Mung dal", "ছোলা": "Chickpeas",
@@ -113,18 +102,16 @@ ENGLISH_NAMES = {
 
 
 def _seed(conn: sqlite3.Connection, days: int = 30) -> None:
-    """৩৫টা পণ্য আর গত `days` দিনের বিক্রি বানায়। seed নির্দিষ্ট, তাই প্রতিবার একই ডেটা।"""
     rng = random.Random(2026)
-    sales = []  # (পণ্যের index, পরিমাণ, তারিখ)
+    sales = []
     weights = [p[6] for p in SAMPLE_PRODUCTS]
     for back in range(days - 1, -1, -1):
         day = (date.today() - timedelta(days=back)).isoformat()
-        busy = 1.4 if (date.today() - timedelta(days=back)).weekday() in (4, 5) else 1.0  # শুক্র/শনি বেশি ভিড়
-        count = int(rng.randint(14, 24) * busy) if back else rng.randint(6, 10)  # আজ দিনের অর্ধেক
+        busy = 1.4 if (date.today() - timedelta(days=back)).weekday() in (4, 5) else 1.0
+        count = int(rng.randint(14, 24) * busy) if back else rng.randint(6, 10)
         for i in rng.choices(range(len(SAMPLE_PRODUCTS)), weights=weights, k=count):
             sales.append((i, rng.choice(SAMPLE_PRODUCTS[i][7]), day))
 
-    # টেবিলের স্টক = আজকের (বিক্রির পরের) স্টক
     for name, unit, buy, sell, stock, min_stock, _, _ in SAMPLE_PRODUCTS:
         conn.execute(
             "INSERT INTO products (name, unit, buy_price, sell_price, stock, min_stock) VALUES (?, ?, ?, ?, ?, ?)",
@@ -140,15 +127,11 @@ def _seed(conn: sqlite3.Connection, days: int = 30) -> None:
 
 
 def reset_db() -> None:
-    """ডেটাবেস মুছে নতুন করে ডামি ডেটা দিয়ে ভরে।"""
     DB_PATH.unlink(missing_ok=True)
     init_db()
 
 
 def find_product(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
-    """বাংলা বা English নাম দিয়ে পণ্য খোঁজে।
-    আগে পুরো নাম মেলায়, না মিললে আংশিক মিল (যে নাম ওই শব্দ দিয়ে শুরু, সেটা আগে)।
-    'eggs' না মিললে 'egg' দিয়েও দেখে।"""
     name = name.strip()
     tries = [name] + ([name[:-1]] if name.lower().endswith("s") else [])
     for term in tries:
@@ -171,7 +154,6 @@ def today() -> str:
 
 
 if __name__ == "__main__":
-    # python database.py --reset   → shop.db নতুন করে ডামি ডেটা দিয়ে বানায়
     if "--reset" in sys.argv:
         reset_db()
         with get_conn() as c:

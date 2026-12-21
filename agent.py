@@ -1,11 +1,3 @@
-"""
-agent.py — Claude + MCP agent loop (API key ছাড়া, claude_bridge দিয়ে)।
-
-প্রতি ধাপে Claude একটা JSON দেয়:
-  {"action": "tool_call", "tool": "...", "arguments": {...}}  → আমাদের MCP client টুলটা কল করে
-  {"action": "answer", "text": "..."}                         → দোকানদারকে চূড়ান্ত উত্তর
-টুলের ফলাফল আবার Claude-কে দেওয়া হয়, যতক্ষণ না Claude উত্তর দেয়।
-"""
 import json
 
 from claude_bridge import ask_claude
@@ -48,7 +40,6 @@ def build_schema(tools) -> dict:
 
 
 def render(history: list[dict]) -> str:
-    """কথোপকথনকে Claude-এর জন্য টেক্সটে সাজায়।"""
     parts = []
     for m in history:
         if m["role"] == "user":
@@ -61,7 +52,6 @@ def render(history: list[dict]) -> str:
 
 
 async def run_turn(client: MCPClient, history: list[dict], tools, verbose: bool = True) -> str:
-    """history-তে শেষ ইউজার মেসেজ থাকে; Claude উত্তর দেওয়া পর্যন্ত টুল চালায়।"""
     system, schema = build_system(tools), build_schema(tools)
     for _ in range(MAX_STEPS):
         step = ask_claude(system, render(history), schema)

@@ -1,14 +1,3 @@
-"""
-server.py — দোকানের ইনভেন্টরি MCP সার্ভার।
-
-এখানে MCP-র তিনটা primitive আছে:
-  • Tools     (model-controlled): Claude নিজে সিদ্ধান্ত নিয়ে কল করে — স্টক যোগ, বিক্রি ইত্যাদি
-  • Resources (app-controlled):   অ্যাপ/ক্লায়েন্ট ডেটা পড়ে Claude-কে context দেয়
-  • Prompts   (user-controlled):  ইউজার বেছে নেয় এমন রেডিমেড নির্দেশনা
-
-চালানো:  uv run server.py      (stdio দিয়ে চলে, ক্লায়েন্ট নিজেই এটা চালু করে)
-টেস্ট:   uv run mcp dev server.py   (ব্রাউজারে MCP Inspector খুলবে)
-"""
 import json
 from urllib.parse import unquote
 
@@ -22,11 +11,8 @@ init_db()
 
 
 def n(x: float) -> str:
-    """5.0 → '5', 2.5 → '2.5'"""
     return f"{x:g}"
 
-
-# ─────────────────────────── TOOLS ───────────────────────────
 
 @mcp.tool(name="add_product", description="দোকানে নতুন পণ্য যোগ করে। Adds a new product to the shop.")
 def add_product(
@@ -132,20 +118,16 @@ def daily_sales_report(
     return "\n".join(lines)
 
 
-# ───────────────────────── RESOURCES ─────────────────────────
-
-@mcp.resource("inventory://products", mime_type="application/json")
+@mcp.resource("inventory://products", mime_type="application/json", description="All products / সব পণ্যের তালিকা")
 def list_products() -> str:
-    """সব পণ্যের তালিকা (direct resource — স্থির URI)।"""
     with get_conn() as conn:
         rows = conn.execute("SELECT * FROM products ORDER BY name").fetchall()
     return json.dumps([dict(r) for r in rows], ensure_ascii=False)
 
 
-@mcp.resource("inventory://products/{name}", mime_type="application/json")
+@mcp.resource("inventory://products/{name}", mime_type="application/json", description="One product by Bangla or English name / একটা পণ্যের বিস্তারিত")
 def product_detail(name: str) -> str:
-    """একটা পণ্যের বিস্তারিত (templated resource — URI-তে প্যারামিটার)।"""
-    name = unquote(name)  # বাংলা নাম URI-তে %E0.. হয়ে আসে
+    name = unquote(name)
     with get_conn() as conn:
         p = find_product(conn, name)
     if p is None:
@@ -153,9 +135,8 @@ def product_detail(name: str) -> str:
     return json.dumps(dict(p), ensure_ascii=False)
 
 
-@mcp.resource("inventory://sales/{day}", mime_type="application/json")
+@mcp.resource("inventory://sales/{day}", mime_type="application/json", description="All sales on one day (YYYY-MM-DD) / একদিনের বিক্রি")
 def sales_on_day(day: str) -> str:
-    """নির্দিষ্ট দিনের সব বিক্রির কাঁচা ডেটা।"""
     with get_conn() as conn:
         rows = conn.execute(
             """SELECT p.name, s.quantity, s.total, s.profit FROM sales s
@@ -164,8 +145,6 @@ def sales_on_day(day: str) -> str:
         ).fetchall()
     return json.dumps([dict(r) for r in rows], ensure_ascii=False)
 
-
-# ────────────────────────── PROMPTS ──────────────────────────
 
 @mcp.prompt(name="end_of_day_summary", description="দিন শেষে দোকানের সারাংশ ও পরামর্শ। End-of-day summary.")
 def end_of_day_summary(
