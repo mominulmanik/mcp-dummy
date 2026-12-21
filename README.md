@@ -1,6 +1,6 @@
 # 🛒 ছোট দোকানের ইনভেন্টরি ম্যানেজার — MCP প্রজেক্ট
 
-দোকানদার সাধারণ বাংলায় Claude-কে বলবে "৫ কেজি চাল বিক্রি হলো" বা "আজ কত লাভ হলো?",
+দোকানদার বাংলা বা English-এ Claude-কে বলবে "৫ কেজি চাল বিক্রি হলো" / "5 kg rice sold" বা "আজ কত লাভ হলো?",
 আর Claude নিজে MCP সার্ভারের টুল ব্যবহার করে ডেটাবেস আপডেট করবে আর রিপোর্ট দেবে।
 
 ## পুরো সিস্টেম কীভাবে কাজ করে
@@ -103,6 +103,8 @@ python main.py
 👤 @চিনি এর দাম কত আর কতটা আছে?        ← resource ব্যবহার
 👤 /end_of_day_summary                  ← prompt ব্যবহার
 👤 /restock_plan 5000
+👤 Which items are running low?          ← English-এ লিখলে English-এ উত্তর
+👤 /end_of_day_summary English          ← prompt-এর উত্তর English-এ
 ```
 
 **অতিরিক্ত — একই সার্ভার Claude Code বা Claude Desktop-এ সরাসরি**

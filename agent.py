@@ -14,11 +14,17 @@ from mcp_client import MCPClient
 MAX_STEPS = 8
 
 BASE_SYSTEM = (
-    "তুমি একটা ছোট মুদি দোকানের সহকারী। দোকানদারের সাথে বাংলায় কথা বলো। দাম টাকায় (৳) বলো।\n"
-    "দোকানের ডেটা শুধু নিচের MCP টুলগুলো দিয়ে পড়বে বা বদলাবে; নিজে থেকে সংখ্যা বানাবে না।\n"
-    "প্রতিবার ঠিক একটা কাজ করো: হয় একটা টুল কল করো (action=tool_call, tool, arguments), "
-    "নয়তো চূড়ান্ত উত্তর দাও (action=answer, text)। টুলের ফলাফল পরের মেসেজে পাবে।\n"
-    "টুল error দিলে সেটা দোকানদারকে সহজ ভাষায় বুঝিয়ে বলো।\n\n"
+    "You are the assistant of a small grocery shop in Bangladesh.\n"
+    "LANGUAGE: reply in the language of the shopkeeper's latest message. Bangla message -> Bangla reply; "
+    "English message -> English reply; Banglish (Bangla in Latin letters) -> simple Bangla or Banglish. "
+    "If a request names a language, use that. Tool results are partly in Bangla; translate them when "
+    "replying in English (for example 'চিনি' -> Sugar). Show money in Taka (৳).\n"
+    "PRODUCTS: every product has a Bangla name and an English name; tools accept either, so pass the "
+    "item name as the shopkeeper wrote it (for example 'rice' or 'চাল').\n"
+    "DATA: read or change shop data only through the tools below; never make up numbers.\n"
+    "Each step, do exactly one thing: call one tool (action=tool_call, tool, arguments) or give the "
+    "final answer (action=answer, text). You get the tool result in the next message. "
+    "If a tool returns an error, explain it to the shopkeeper in simple words.\n\n"
     "Available tools (name, description, JSON input schema):\n"
 )
 
@@ -51,7 +57,7 @@ def render(history: list[dict]) -> str:
             parts.append(f"<assistant>\n{m['content']}\n</assistant>")
         else:
             parts.append(f"<tool_result tool='{m['tool']}' is_error='{m['is_error']}'>\n{m['content']}\n</tool_result>")
-    return "\n\n".join(parts) + "\n\nএখন তোমার পরের ধাপ (JSON) দাও।"
+    return "\n\n".join(parts) + "\n\nGive your next step as JSON."
 
 
 async def run_turn(client: MCPClient, history: list[dict], tools, verbose: bool = True) -> str:
@@ -73,6 +79,6 @@ async def run_turn(client: MCPClient, history: list[dict], tools, verbose: bool 
         text = "\n".join(c.text for c in result.content if c.type == "text")
         history.append({"role": "tool", "tool": name, "is_error": bool(result.isError), "content": text})
 
-    answer = "দুঃখিত, অনেকগুলো ধাপ লেগে যাচ্ছে। প্রশ্নটা একটু ভেঙে বলবে?"
+    answer = "দুঃখিত, অনেকগুলো ধাপ লেগে যাচ্ছে। প্রশ্নটা একটু ভেঙে বলবে? / Sorry, that took too many steps. Could you ask in smaller parts?"
     history.append({"role": "assistant", "content": answer})
     return answer

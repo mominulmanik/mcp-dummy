@@ -27,6 +27,7 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS products (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 name        TEXT UNIQUE NOT NULL,
+                name_en     TEXT,
                 unit        TEXT NOT NULL DEFAULT 'pcs',
                 buy_price   REAL NOT NULL,
                 sell_price  REAL NOT NULL,
@@ -44,8 +45,13 @@ def init_db() -> None:
             );
             """
         )
+        # পুরনো shop.db-তে name_en কলাম না থাকলে যোগ করে
+        if "name_en" not in [c["name"] for c in conn.execute("PRAGMA table_info(products)")]:
+            conn.execute("ALTER TABLE products ADD COLUMN name_en TEXT")
         if conn.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
             _seed(conn)
+        for bn, en in ENGLISH_NAMES.items():
+            conn.execute("UPDATE products SET name_en = ? WHERE name = ? AND name_en IS NULL", (en, bn))
 
 
 # ─────────────────────── ডামি ডেটা ───────────────────────
@@ -90,6 +96,22 @@ SAMPLE_PRODUCTS = [
 ]
 
 
+# English নাম: দোকানদার English-এ লিখলেও ("5 kg rice sold") পণ্য খুঁজে পাওয়া যায়
+ENGLISH_NAMES = {
+    "চাল (মিনিকেট)": "Rice (Miniket)", "আটা": "Atta flour", "ময়দা": "Maida flour",
+    "মসুর ডাল": "Red lentils (masoor dal)", "মুগ ডাল": "Mung dal", "ছোলা": "Chickpeas",
+    "সয়াবিন তেল": "Soybean oil", "সরিষার তেল": "Mustard oil", "চিনি": "Sugar", "লবণ": "Salt",
+    "ডিম": "Egg", "পেঁয়াজ": "Onion", "রসুন": "Garlic", "আদা": "Ginger", "আলু": "Potato",
+    "হলুদ গুঁড়া (১০০ গ্রাম)": "Turmeric powder (100 g)", "মরিচ গুঁড়া (১০০ গ্রাম)": "Chili powder (100 g)",
+    "জিরা (৫০ গ্রাম)": "Cumin (50 g)", "চা পাতা (২০০ গ্রাম)": "Tea leaves (200 g)", "তরল দুধ": "Liquid milk",
+    "গুঁড়া দুধ (৫০০ গ্রাম)": "Powdered milk (500 g)", "বিস্কুট": "Biscuit", "চানাচুর": "Chanachur",
+    "নুডলস": "Noodles", "মুড়ি": "Puffed rice (muri)", "সুজি": "Semolina (suji)", "সাবান": "Soap",
+    "ডিটারজেন্ট পাউডার": "Detergent powder", "টুথপেস্ট": "Toothpaste", "শ্যাম্পু (মিনি প্যাক)": "Shampoo (mini pack)",
+    "কোমল পানীয় (৫০০ মিলি)": "Soft drink (500 ml)", "পানির বোতল (৫০০ মিলি)": "Water bottle (500 ml)",
+    "ম্যাচ বাক্স": "Matchbox", "মোমবাতি": "Candle", "পাউরুটি": "Bread",
+}
+
+
 def _seed(conn: sqlite3.Connection, days: int = 30) -> None:
     """৩৫টা পণ্য আর গত `days` দিনের বিক্রি বানায়। seed নির্দিষ্ট, তাই প্রতিবার একই ডেটা।"""
     rng = random.Random(2026)
@@ -124,13 +146,24 @@ def reset_db() -> None:
 
 
 def find_product(conn: sqlite3.Connection, name: str) -> sqlite3.Row | None:
-    """নাম দিয়ে পণ্য খোঁজে (পুরো নাম না মিললে আংশিক মিল দেখে)।"""
-    row = conn.execute("SELECT * FROM products WHERE name = ?", (name,)).fetchone()
-    if row is None:
+    """বাংলা বা English নাম দিয়ে পণ্য খোঁজে।
+    আগে পুরো নাম মেলায়, না মিললে আংশিক মিল (যে নাম ওই শব্দ দিয়ে শুরু, সেটা আগে)।
+    'eggs' না মিললে 'egg' দিয়েও দেখে।"""
+    name = name.strip()
+    tries = [name] + ([name[:-1]] if name.lower().endswith("s") else [])
+    for term in tries:
         row = conn.execute(
-            "SELECT * FROM products WHERE name LIKE ? LIMIT 1", (f"%{name}%",)
+            "SELECT * FROM products WHERE name = ? OR name_en = ? COLLATE NOCASE", (term, term)
         ).fetchone()
-    return row
+        if row is None:
+            row = conn.execute(
+                "SELECT * FROM products WHERE name LIKE ?1 OR name_en LIKE ?1 "
+                "ORDER BY (name LIKE ?2 OR name_en LIKE ?2) DESC, id LIMIT 1",
+                (f"%{term}%", f"{term}%"),
+            ).fetchone()
+        if row is not None:
+            return row
+    return None
 
 
 def today() -> str:

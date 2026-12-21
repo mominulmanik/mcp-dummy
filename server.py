@@ -28,22 +28,23 @@ def n(x: float) -> str:
 
 # ─────────────────────────── TOOLS ───────────────────────────
 
-@mcp.tool(name="add_product", description="দোকানে নতুন পণ্য যোগ করে।")
+@mcp.tool(name="add_product", description="দোকানে নতুন পণ্য যোগ করে। Adds a new product to the shop.")
 def add_product(
-    name: str = Field(description="পণ্যের নাম, যেমন 'চিনি'"),
+    name: str = Field(description="পণ্যের বাংলা নাম, যেমন 'চিনি' (Bangla name)"),
     buy_price: float = Field(description="প্রতি ইউনিট কেনা দাম (টাকা)"),
     sell_price: float = Field(description="প্রতি ইউনিট বিক্রি দাম (টাকা)"),
     stock: float = Field(default=0, description="শুরুর স্টক"),
     unit: str = Field(default="pcs", description="ইউনিট: kg, liter, pcs, pack"),
     min_stock: float = Field(default=5, description="এর নিচে নামলে কম-স্টক অ্যালার্ট"),
+    name_en: str = Field(default="", description="English name, e.g. 'Sugar' (optional)"),
 ) -> str:
     with get_conn() as conn:
         if conn.execute("SELECT 1 FROM products WHERE name = ?", (name,)).fetchone():
             raise ValueError(f"'{name}' আগে থেকেই আছে। স্টক বাড়াতে restock_product ব্যবহার করো।")
         conn.execute(
-            "INSERT INTO products (name, unit, buy_price, sell_price, stock, min_stock) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (name, unit, buy_price, sell_price, stock, min_stock),
+            "INSERT INTO products (name, name_en, unit, buy_price, sell_price, stock, min_stock) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (name, name_en or None, unit, buy_price, sell_price, stock, min_stock),
         )
     return f"✅ '{name}' যোগ হয়েছে — স্টক {n(stock)} {unit}, বিক্রি দাম ৳{n(sell_price)}"
 
@@ -166,23 +167,29 @@ def sales_on_day(day: str) -> str:
 
 # ────────────────────────── PROMPTS ──────────────────────────
 
-@mcp.prompt(name="end_of_day_summary", description="দিন শেষে দোকানের অবস্থার সারাংশ ও পরামর্শ।")
-def end_of_day_summary() -> str:
+@mcp.prompt(name="end_of_day_summary", description="দিন শেষে দোকানের সারাংশ ও পরামর্শ। End-of-day summary.")
+def end_of_day_summary(
+    language: str = Field(default="Bangla", description="উত্তরের ভাষা: Bangla বা English"),
+) -> str:
     return (
-        "তুমি একজন ছোট দোকানের ম্যানেজারের সহকারী। নিচের কাজগুলো করো:\n"
-        "1. daily_sales_report টুল দিয়ে আজকের বিক্রি দেখো।\n"
-        "2. low_stock_alert টুল দিয়ে কম স্টকের পণ্য দেখো।\n"
-        "3. বাংলায় সংক্ষেপে বলো: আজ কত বিক্রি ও লাভ হলো, কোন পণ্য সবচেয়ে বেশি চলেছে, "
-        "আর কাল সকালে কী কী অর্ডার দিতে হবে।"
+        "Help the shop owner close the day:\n"
+        "1. Use the daily_sales_report tool to see today's sales.\n"
+        "2. Use the low_stock_alert tool to see which items are running low.\n"
+        f"3. In {language}, briefly say: today's total sales and profit, the best-selling items, "
+        "and what to order tomorrow morning."
     )
 
 
-@mcp.prompt(name="restock_plan", description="কোন পণ্য কতটা অর্ডার দিতে হবে তার পরিকল্পনা।")
-def restock_plan(budget: str = Field(description="অর্ডারের জন্য বাজেট (টাকা)")) -> str:
+@mcp.prompt(name="restock_plan", description="বাজেটের মধ্যে কী কিনতে হবে তার পরিকল্পনা। Restock plan for a budget.")
+def restock_plan(
+    budget: str = Field(description="অর্ডারের জন্য বাজেট (টাকা) / budget in Taka"),
+    language: str = Field(default="Bangla", description="উত্তরের ভাষা: Bangla বা English"),
+) -> str:
     return (
-        f"আমার কাছে মাল কেনার জন্য ৳{budget} আছে। inventory://products এর ডেটা ও "
-        "low_stock_alert টুল ব্যবহার করে বলো কোন পণ্য কত ইউনিট কিনলে ভালো হয়। "
-        "কম-স্টক পণ্যকে আগে রাখো, আর মোট খরচ বাজেটের মধ্যে রাখো। একটা টেবিল আকারে দাও।"
+        f"I have ৳{budget} to buy new stock. Use the low_stock_alert and check_stock tools "
+        "to decide how many units of which items to buy (use each item's buy_price). "
+        "Put low-stock items first and keep the total within the budget. "
+        f"Answer in {language}, as a simple table."
     )
 
 
