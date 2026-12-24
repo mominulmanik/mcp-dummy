@@ -20,8 +20,8 @@ def find_cli() -> str:
     if path is None:
         raise ClaudeBridgeError(
             "os_error",
-            "`claude` CLI not found on PATH. Claude Code ইনস্টল করে `claude` দিয়ে /login করো, "
-            "অথবা .env-এ CLAUDE_CLI=<claude-এর পুরো পাথ> দাও।",
+            "`claude` CLI not found on PATH. Install Claude Code and run `claude` to /login, "
+            "or set CLAUDE_CLI=<full path to claude> in .env.",
         )
     return path
 

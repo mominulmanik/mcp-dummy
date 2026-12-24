@@ -1,134 +1,137 @@
-# ছোট দোকানের ইনভেন্টরি ম্যানেজার (MCP প্রজেক্ট)
+# Shop Inventory Manager (MCP project)
 
-দোকানদার বাংলা বা English-এ Claude-কে বলে "৫ কেজি চাল বিক্রি হলো" / "5 kg rice sold" বা "আজ কত লাভ হলো?",
-আর Claude নিজে MCP সার্ভারের টুল ব্যবহার করে ডেটাবেস আপডেট করে আর রিপোর্ট দেয়।
+A shopkeeper tells Claude "5 kg rice sold" or "how much profit today?" in Bangla or English.
+Claude uses the tools of an MCP server to update the shop's database and report back.
 
-## পুরো সিস্টেম কীভাবে কাজ করে
+## How it works
 
-Claude API key লাগে না। Claude-কে ডাকা হয় লোকাল Claude Code CLI দিয়ে (নিজের subscription),
-team-এর Claude Code Bridge নিয়ম মেনে (`claude_bridge.py`)।
+No Claude API key is needed. Claude is called through the local Claude Code CLI (your own subscription),
+following the team's Claude Code Bridge rules (`claude_bridge.py`).
 
 ```
- দোকানদার ──▶ main.py (চ্যাট অ্যাপ, Host)
-                  │            └──▶ agent.py ──▶ claude_bridge.py ──▶ `claude -p` (Claude Code CLI)
-                  ▼                                                   কোন টুল কল হবে Claude ঠিক করে
+ Shopkeeper --> main.py (chat app, Host)
+                  |            \--> agent.py --> claude_bridge.py --> `claude -p` (Claude Code CLI)
+                  v                                                   Claude decides which tool to call
              mcp_client.py  (MCP Client)
-                  │  stdio (JSON-RPC মেসেজ)
-                  ▼
+                  |  stdio (JSON-RPC messages)
+                  v
              server.py  (MCP Server: tools / resources / prompts)
-                  │
-                  ▼
-             database.py ──▶ shop.db (SQLite)
+                  |
+                  v
+             database.py --> shop.db (SQLite)
 ```
 
-| ফাইল | কাজ |
+| File | Purpose |
 |---|---|
-| `database.py` | SQLite টেবিল (products, sales) আর স্যাম্পল ডেটা |
-| `server.py` | **MCP সার্ভার** — ৬টা tool, ৩টা resource, ২টা prompt |
-| `mcp_client.py` | **MCP ক্লায়েন্ট** — সার্ভার চালু করে, tool/resource/prompt কল করে |
-| `claude_bridge.py` | API key ছাড়া Claude: system prompt temp file-এ, prompt stdin-এ, JSON schema দিয়ে structured output |
-| `agent.py` | agent loop — Claude টুল চাইলে MCP client দিয়ে কল করে, ফলাফল Claude-কে ফেরত দেয় |
-| `main.py` | চ্যাট অ্যাপ (Host) — `@পণ্য` দিয়ে resource, `/prompt` দিয়ে prompt |
-| `demo_client.py` | T2 + T3-এর scripted run (আলাদা টেস্ট ডেটাবেসে, PASS/FAIL দেখায়) |
+| `database.py` | SQLite tables (products, sales) and sample data |
+| `server.py` | MCP server: 6 tools, 3 resources, 2 prompts |
+| `mcp_client.py` | MCP client: starts the server and calls its tools, resources and prompts |
+| `claude_bridge.py` | Calls Claude without an API key: system prompt in a temp file, prompt on stdin, structured output from a JSON schema |
+| `agent.py` | Agent loop: runs the tools Claude asks for through the MCP client and returns the results to Claude |
+| `main.py` | Chat app (Host): `@product` attaches a resource, `/prompt` runs a prompt |
+| `demo_client.py` | Scripted run for T2 and T3 on a separate test database, prints PASS/FAIL |
 
-## MCP-র তিনটা primitive এই প্রজেক্টে
+Product names are stored in both Bangla and English, and either one works in any request.
 
-**Tools (Claude নিজে সিদ্ধান্ত নিয়ে কল করে)**
-- `add_product` — নতুন পণ্য যোগ
-- `restock_product` — নতুন মাল এলে স্টক বাড়ানো
-- `sell_product` — বিক্রি রেকর্ড, স্টক কমানো, কম হলে সাথে সাথে সতর্কতা
-- `check_stock` — একটা পণ্যের স্টক ও দাম
-- `low_stock_alert` — কম স্টকের তালিকা
-- `daily_sales_report` — দিনের বিক্রি ও লাভ
+## MCP primitives in this project
 
-**Resources (অ্যাপ ডেটা পড়ে context হিসেবে দেয়)**
-- `inventory://products` — সব পণ্য (direct resource)
-- `inventory://products/{name}` — একটা পণ্য (templated resource)
-- `inventory://sales/{day}` — একদিনের বিক্রির ডেটা
+**Tools (Claude decides when to call them)**
+- `add_product`: add a new product
+- `restock_product`: add stock when new goods arrive
+- `sell_product`: record a sale, reduce stock and warn if stock is low
+- `check_stock`: stock and prices of one product
+- `low_stock_alert`: list of products that are low on stock
+- `daily_sales_report`: sales and profit for one day
 
-**Prompts (ইউজার বেছে নেয়)**
-- `end_of_day_summary` — দিন শেষের সারাংশ ও কাল কী অর্ডার দিতে হবে
-- `restock_plan(budget)` — বাজেটের মধ্যে কোন মাল কতটা কিনবে
+**Resources (the app reads them as context)**
+- `inventory://products`: all products (direct resource)
+- `inventory://products/{name}`: one product (templated resource)
+- `inventory://sales/{day}`: sales data for one day
 
-## সেটআপ
+**Prompts (the user picks them)**
+- `end_of_day_summary`: summary of the day and what to order tomorrow
+- `restock_plan(budget)`: what to buy, and how much, within a budget
 
-**১. Claude Code ইনস্টল ও লগইন:** টার্মিনালে `claude` চালিয়ে `/login`।
-`claude` PATH-এ না থাকলে (যেমন শুধু VS Code extension থাকলে) পরে `.env`-এ পুরো পাথ দিতে হবে।
+## Setup
 
-**২. ডিপেনডেন্সি ইনস্টল** (uv অথবা pip, যেকোনো একটা)
+**1. Install Claude Code and log in:** run `claude` in a terminal, then `/login`.
+If `claude` is not on your PATH (for example, you only have the VS Code extension), put its full path in `.env` in step 3.
+
+**2. Install the dependencies** (with uv or pip)
 ```bash
 cd inventory-mcp
-uv sync                                   # uv থাকলে
-# অথবা
+uv sync                                   # with uv
+# or
 python3 -m venv .venv && .venv/bin/pip install "mcp[cli]>=1.9,<2" python-dotenv
 ```
-> নোট: `mcp` প্যাকেজের ২.x ভার্সনে `FastMCP` এর নাম বদলে গেছে। কোর্সের কোডের সাথে মিল রাখতে `mcp<2`।
+> Note: `FastMCP` was renamed in version 2.x of the `mcp` package. This project uses `mcp<2` to match the course code.
 
-**৩. `.env` তৈরি** (কোনো API key নেই, শুধু CLI-র পাথ আর মডেল)
+**3. Create `.env`** (no API key, only the CLI path and the model)
 ```bash
 cp .env.example .env
 ```
 
-নিচের কমান্ডে `python` মানে `.venv/bin/python` (অথবা `uv run`)।
+In the commands below, `python` means `.venv/bin/python` (or `uv run`).
 
-## চালানো ও টেস্ট
+## Run and test
 
-**T1 — MCP Inspector দিয়ে সার্ভার টেস্ট (terminal থেকে, Node.js লাগে)**
+**T1: test the server with MCP Inspector (from the terminal, needs Node.js)**
 ```bash
 I="npx -y @modelcontextprotocol/inspector --cli .venv/bin/python server.py"
 eval $I --method tools/list
-eval $I --method tools/call --tool-name sell_product --tool-arg name=ডিম --tool-arg quantity=12
-eval $I --method tools/call --tool-name sell_product --tool-arg name=আইসক্রিম --tool-arg quantity=1   # ভুল ইনপুট → "isError": true
+eval $I --method tools/call --tool-name sell_product --tool-arg name=Egg --tool-arg quantity=12
+eval $I --method tools/call --tool-name sell_product --tool-arg name=Icecream --tool-arg quantity=1   # bad input: "isError": true
 ```
-ব্রাউজারে Inspector খুলতে চাইলে: `.venv/bin/mcp dev server.py`
+The egg sale is recorded in `shop.db`. To restore the sample data: `python database.py --reset`.
+To open Inspector in the browser: `.venv/bin/mcp dev server.py`
 
-**T2 + T3 — scripted client run**
+**T2 and T3: scripted client run**
 ```bash
-python demo_client.py               # সব টুল কল, দুটো resource পড়া, prompt Claude দিয়ে end to end
-python demo_client.py --no-claude   # Claude ছাড়া
+python demo_client.py               # calls every tool, reads two resources, runs a prompt end to end with Claude
+python demo_client.py --no-claude   # without Claude
 ```
-আসল `shop.db` ছোঁয় না; প্রতিবার নতুন টেস্ট ডেটাবেসে চলে। শেষে `Result: 15 passed, 0 failed`।
+This uses a new test database each time and does not touch `shop.db`. The full run ends with `Result: 15 passed, 0 failed`.
 
-**T4 — পুরো চ্যাট অ্যাপ (Claude সহ)**
+**T4: the full chat app with Claude**
 ```bash
 python main.py
 ```
-উদাহরণ:
+Example:
 ```
-You: ৫ কেজি চাল আর ২ লিটার তেল বিক্রি হলো
-   [tool] sell_product({"name": "চাল", "quantity": 5})
-   [tool] sell_product({"name": "তেল", "quantity": 2})
-Assistant: দুটো বিক্রিই রেকর্ড হয়েছে... সব মিলিয়ে বিক্রি ৳৭২৫ এবং লাভ ৳৫৫।
+You: 5 kg rice and 2 litres soybean oil sold
+   [tool] sell_product({"name": "rice", "quantity": 5})
+   [tool] sell_product({"name": "soybean oil", "quantity": 2})
+Assistant: Both sales are recorded. Total ৳725, profit ৳55.
 
-You: @চিনি এর দাম কত আর কতটা আছে?    # resource ব্যবহার
-You: /end_of_day_summary    # prompt ব্যবহার
+You: ৫ কেজি চাল বিক্রি হলো              # Bangla works too, and the reply is in Bangla
+You: @Sugar how much is left?           # uses a resource
+You: /end_of_day_summary                # uses a prompt, reply in Bangla by default
+You: /end_of_day_summary English        # the same prompt, reply in English
 You: /restock_plan 5000
-You: Which items are running low?    # English-এ লিখলে English-এ উত্তর
-You: /end_of_day_summary English    # prompt-এর উত্তর English-এ
 ```
 
-**অতিরিক্ত — একই সার্ভার Claude Code বা Claude Desktop-এ সরাসরি**
+**Optional: use the same server in Claude Code or Claude Desktop**
 
-সার্ভারটা স্ট্যান্ডার্ড MCP, তাই কোনো পরিবর্তন ছাড়াই অন্য host-এও চলে। Claude Code-এ:
+The server is standard MCP, so it also runs in other hosts without changes. In Claude Code:
 ```bash
-claude mcp add shop-inventory -- /পুরো/পাথ/inventory-mcp/.venv/bin/python /পুরো/পাথ/inventory-mcp/server.py
+claude mcp add shop-inventory -- /full/path/inventory-mcp/.venv/bin/python /full/path/inventory-mcp/server.py
 ```
-Claude Desktop → Settings → Developer → Edit Config, তারপর `claude_desktop_config.json`-এ:
+In Claude Desktop, open Settings > Developer > Edit Config and add this to `claude_desktop_config.json`:
 ```json
 {
   "mcpServers": {
     "shop-inventory": {
       "command": "uv",
-      "args": ["--directory", "/পুরো/পাথ/inventory-mcp", "run", "server.py"]
+      "args": ["--directory", "/full/path/inventory-mcp", "run", "server.py"]
     }
   }
 }
 ```
-Claude Desktop রিস্টার্ট করলে চ্যাটে সরাসরি দোকানের টুলগুলো পাওয়া যাবে।
+Restart Claude Desktop and the shop tools appear in the chat.
 
-## ভবিষ্যৎ পরিকল্পনা
+## Future plans
 
-- বাকি খাতা: কাস্টমারের বাকি (`add_credit`, `pay_credit` টুল)
-- সাপ্তাহিক/মাসিক রিপোর্ট resource (`inventory://sales/month/{YYYY-MM}`)
-- মেয়াদ (expiry date) ট্র্যাক করা
-- বারকোড দিয়ে পণ্য খোঁজা
+- Credit book for customers who buy on credit (`add_credit` and `pay_credit` tools)
+- Weekly and monthly report resource (`inventory://sales/month/{YYYY-MM}`)
+- Expiry date tracking
+- Barcode search

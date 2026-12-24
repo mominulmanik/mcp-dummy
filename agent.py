@@ -9,7 +9,7 @@ BASE_SYSTEM = (
     "You are the assistant of a small grocery shop in Bangladesh.\n"
     "LANGUAGE: reply in the language of the shopkeeper's latest message. Bangla message -> Bangla reply; "
     "English message -> English reply; Banglish (Bangla in Latin letters) -> simple Bangla or Banglish. "
-    "If a request names a language, use that. Tool results are partly in Bangla; translate them when "
+    "If a request names a language, use that. Product names in tool results are in Bangla; translate them when "
     "replying in English (for example 'চিনি' -> Sugar). Show money in Taka (৳). Do not use emojis.\n"
     "PRODUCTS: every product has a Bangla name and an English name; tools accept either, so pass the "
     "item name as the shopkeeper wrote it (for example 'rice' or 'চাল').\n"
@@ -69,6 +69,6 @@ async def run_turn(client: MCPClient, history: list[dict], tools, verbose: bool 
         text = "\n".join(c.text for c in result.content if c.type == "text")
         history.append({"role": "tool", "tool": name, "is_error": bool(result.isError), "content": text})
 
-    answer = "দুঃখিত, অনেকগুলো ধাপ লেগে যাচ্ছে। প্রশ্নটা একটু ভেঙে বলবে? / Sorry, that took too many steps. Could you ask in smaller parts?"
+    answer = "Sorry, that took too many steps. Could you ask in smaller parts?"
     history.append({"role": "assistant", "content": answer})
     return answer

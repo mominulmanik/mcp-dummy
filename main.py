@@ -17,8 +17,8 @@ async def main():
         tools = await client.list_tools()
         prompts = {p.name: p for p in await client.list_prompts()}
         history: list[dict] = []
-        print("দোকানের অ্যাসিস্ট্যান্ট চালু / Shop assistant ready.")
-        print("   বাংলা বা English-এ লিখুন / Type in Bangla or English. 'exit' = বের হওয়া / quit\n")
+        print("Shop assistant ready.")
+        print("   Type in Bangla or English. Type 'exit' to quit.\n")
 
         while True:
             text = input("You: ").strip()
@@ -29,13 +29,13 @@ async def main():
 
             if text == "/prompts":
                 for p in prompts.values():
-                    print(f"  /{p.name} — {p.description}")
+                    print(f"  /{p.name}: {p.description}")
                 continue
             start = len(history)
             if text.startswith("/"):
                 name, *rest = text[1:].split()
                 if name not in prompts:
-                    print("  এই নামে কোনো prompt নেই / No such prompt. /prompts দেখুন।")
+                    print("  No such prompt. Type /prompts to see the list.")
                     continue
                 arg_names = [a.name for a in (prompts[name].arguments or [])]
                 for m in await client.get_prompt(name, dict(zip(arg_names, rest))):
@@ -48,14 +48,14 @@ async def main():
                         data = await client.read_resource(f"inventory://products/{mention}")
                         context += f"\n<product>{json.dumps(data, ensure_ascii=False)}</product>"
                     except Exception:
-                        print(f"  ('{mention}' পাওয়া যায়নি / not found)")
+                        print(f"  ('{mention}' not found)")
                 history.append({"role": "user", "content": text + context})
 
             try:
                 print("\nAssistant:", await run_turn(client, history, tools), "\n")
             except ClaudeBridgeError as e:
                 del history[start:]
-                print(f"  Claude-কে ডাকা যায়নি / Could not reach Claude: {e}\n")
+                print(f"  Could not reach Claude: {e}\n")
 
 
 if __name__ == "__main__":
