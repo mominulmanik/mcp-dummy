@@ -157,7 +157,7 @@ if __name__ == "__main__":
     if "--reset" in sys.argv:
         reset_db()
         with get_conn() as c:
-            print(f"✅ {DB_PATH.name}: {c.execute('SELECT COUNT(*) FROM products').fetchone()[0]} products, "
+            print(f"{DB_PATH.name}: {c.execute('SELECT COUNT(*) FROM products').fetchone()[0]} products, "
                   f"{c.execute('SELECT COUNT(*) FROM sales').fetchone()[0]} sales")
     else:
         print("Usage: python database.py --reset")

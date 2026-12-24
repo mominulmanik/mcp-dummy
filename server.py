@@ -32,7 +32,7 @@ def add_product(
             "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (name, name_en or None, unit, buy_price, sell_price, stock, min_stock),
         )
-    return f"✅ '{name}' যোগ হয়েছে — স্টক {n(stock)} {unit}, বিক্রি দাম ৳{n(sell_price)}"
+    return f"'{name}' যোগ হয়েছে — স্টক {n(stock)} {unit}, বিক্রি দাম ৳{n(sell_price)}"
 
 
 @mcp.tool(name="restock_product", description="কোনো পণ্যের স্টক বাড়ায় (নতুন মাল এলে)।")
@@ -46,7 +46,7 @@ def restock_product(
             raise ValueError(f"'{name}' নামে কোনো পণ্য নেই।")
         conn.execute("UPDATE products SET stock = stock + ? WHERE id = ?", (quantity, p["id"]))
         new_stock = p["stock"] + quantity
-    return f"📦 '{p['name']}' এর স্টক এখন {n(new_stock)} {p['unit']}"
+    return f"'{p['name']}' এর স্টক এখন {n(new_stock)} {p['unit']}"
 
 
 @mcp.tool(name="sell_product", description="বিক্রি রেকর্ড করে এবং স্টক কমায়।")
@@ -71,9 +71,9 @@ def sell_product(
         )
         left = p["stock"] - quantity
 
-    msg = f"🧾 {n(quantity)} {p['unit']} '{p['name']}' বিক্রি — মোট ৳{total:.0f}, লাভ ৳{profit:.0f}। বাকি স্টক {n(left)}"
+    msg = f"{n(quantity)} {p['unit']} '{p['name']}' বিক্রি — মোট ৳{total:.0f}, লাভ ৳{profit:.0f}। বাকি স্টক {n(left)}"
     if left <= p["min_stock"]:
-        msg += f"\n⚠️ সতর্কতা: '{p['name']}' এর স্টক কম ({n(left)})! তাড়াতাড়ি অর্ডার দাও।"
+        msg += f"\nসতর্কতা: '{p['name']}' এর স্টক কম ({n(left)})! তাড়াতাড়ি অর্ডার দাও।"
     return msg
 
 
@@ -93,8 +93,8 @@ def low_stock_alert() -> str:
             "SELECT name, stock, min_stock, unit FROM products WHERE stock <= min_stock"
         ).fetchall()
     if not rows:
-        return "✅ সব পণ্যের স্টক ঠিক আছে।"
-    return "\n".join(f"⚠️ {r['name']}: {n(r['stock'])} {r['unit']} (সীমা {n(r['min_stock'])})" for r in rows)
+        return "সব পণ্যের স্টক ঠিক আছে।"
+    return "\n".join(f"{r['name']}: {n(r['stock'])} {r['unit']} (সীমা {n(r['min_stock'])})" for r in rows)
 
 
 @mcp.tool(name="daily_sales_report", description="নির্দিষ্ট দিনের বিক্রি ও লাভের রিপোর্ট দেয়।")
@@ -111,9 +111,9 @@ def daily_sales_report(
         ).fetchall()
     if not rows:
         return f"{day} তারিখে কোনো বিক্রি হয়নি।"
-    lines = [f"📊 {day} এর বিক্রি রিপোর্ট"]
+    lines = [f"{day} এর বিক্রি রিপোর্ট"]
     for r in rows:
-        lines.append(f"• {r['name']}: {n(r['qty'])} {r['unit']} → ৳{r['total']:.0f} (লাভ ৳{r['profit']:.0f})")
+        lines.append(f"- {r['name']}: {n(r['qty'])} {r['unit']}, ৳{r['total']:.0f} (লাভ ৳{r['profit']:.0f})")
     lines.append(f"মোট বিক্রি: ৳{sum(r['total'] for r in rows):.0f} | মোট লাভ: ৳{sum(r['profit'] for r in rows):.0f}")
     return "\n".join(lines)
 

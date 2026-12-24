@@ -75,7 +75,7 @@ async def main(use_claude: bool):
             used = [m["tool"] for m in history if m["role"] == "tool"]
             check("Claude ran the prompt and used the server's tools", bool(answer) and bool(used),
                   f"tools used: {used}")
-            print("\n🤖", answer)
+            print("\nAssistant:", answer)
         else:
             print("  (skipped running the prompt with Claude: --no-claude)")
 

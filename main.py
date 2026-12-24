@@ -17,11 +17,11 @@ async def main():
         tools = await client.list_tools()
         prompts = {p.name: p for p in await client.list_prompts()}
         history: list[dict] = []
-        print("🛒 দোকানের অ্যাসিস্ট্যান্ট চালু / Shop assistant ready.")
+        print("দোকানের অ্যাসিস্ট্যান্ট চালু / Shop assistant ready.")
         print("   বাংলা বা English-এ লিখুন / Type in Bangla or English. 'exit' = বের হওয়া / quit\n")
 
         while True:
-            text = input("👤 ").strip()
+            text = input("You: ").strip()
             if text.lower() in {"exit", "quit"}:
                 break
             if not text:
@@ -52,10 +52,10 @@ async def main():
                 history.append({"role": "user", "content": text + context})
 
             try:
-                print("\n🤖", await run_turn(client, history, tools), "\n")
+                print("\nAssistant:", await run_turn(client, history, tools), "\n")
             except ClaudeBridgeError as e:
                 del history[start:]
-                print(f"  ⚠️ Claude-কে ডাকা যায়নি / Could not reach Claude: {e}\n")
+                print(f"  Claude-কে ডাকা যায়নি / Could not reach Claude: {e}\n")
 
 
 if __name__ == "__main__":

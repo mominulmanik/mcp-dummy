@@ -10,7 +10,7 @@ BASE_SYSTEM = (
     "LANGUAGE: reply in the language of the shopkeeper's latest message. Bangla message -> Bangla reply; "
     "English message -> English reply; Banglish (Bangla in Latin letters) -> simple Bangla or Banglish. "
     "If a request names a language, use that. Tool results are partly in Bangla; translate them when "
-    "replying in English (for example 'চিনি' -> Sugar). Show money in Taka (৳).\n"
+    "replying in English (for example 'চিনি' -> Sugar). Show money in Taka (৳). Do not use emojis.\n"
     "PRODUCTS: every product has a Bangla name and an English name; tools accept either, so pass the "
     "item name as the shopkeeper wrote it (for example 'rice' or 'চাল').\n"
     "DATA: read or change shop data only through the tools below; never make up numbers.\n"
@@ -63,7 +63,7 @@ async def run_turn(client: MCPClient, history: list[dict], tools, verbose: bool 
 
         name, args = step.get("tool"), step.get("arguments") or {}
         if verbose:
-            print(f"   🔧 {name}({json.dumps(args, ensure_ascii=False)})")
+            print(f"   [tool] {name}({json.dumps(args, ensure_ascii=False)})")
         history.append({"role": "assistant", "content": f"tool_call {name} {json.dumps(args, ensure_ascii=False)}"})
         result = await client.call_tool(name, args)
         text = "\n".join(c.text for c in result.content if c.type == "text")

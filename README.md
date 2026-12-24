@@ -95,16 +95,16 @@ python main.py
 ```
 উদাহরণ:
 ```
-👤 ৫ কেজি চাল আর ২ লিটার তেল বিক্রি হলো
-   🔧 sell_product({"name": "চাল", "quantity": 5})
-   🔧 sell_product({"name": "তেল", "quantity": 2})
-🤖 দুটো বিক্রিই রেকর্ড হয়েছে... সব মিলিয়ে বিক্রি ৳৭২৫ এবং লাভ ৳৫৫।
+You: ৫ কেজি চাল আর ২ লিটার তেল বিক্রি হলো
+   [tool] sell_product({"name": "চাল", "quantity": 5})
+   [tool] sell_product({"name": "তেল", "quantity": 2})
+Assistant: দুটো বিক্রিই রেকর্ড হয়েছে... সব মিলিয়ে বিক্রি ৳৭২৫ এবং লাভ ৳৫৫।
 
-👤 @চিনি এর দাম কত আর কতটা আছে?        ← resource ব্যবহার
-👤 /end_of_day_summary                  ← prompt ব্যবহার
-👤 /restock_plan 5000
-👤 Which items are running low?          ← English-এ লিখলে English-এ উত্তর
-👤 /end_of_day_summary English          ← prompt-এর উত্তর English-এ
+You: @চিনি এর দাম কত আর কতটা আছে?    # resource ব্যবহার
+You: /end_of_day_summary    # prompt ব্যবহার
+You: /restock_plan 5000
+You: Which items are running low?    # English-এ লিখলে English-এ উত্তর
+You: /end_of_day_summary English    # prompt-এর উত্তর English-এ
 ```
 
 **অতিরিক্ত — একই সার্ভার Claude Code বা Claude Desktop-এ সরাসরি**
